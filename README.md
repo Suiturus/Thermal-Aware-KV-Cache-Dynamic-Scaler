@@ -36,8 +36,8 @@ In `config.toml`, set `server` and `perplexity` to the full paths, using `/`, fo
 ### 2. Get the code and libraries
 Windows PowerShell:
 
-    git clone https://github.com/USERNAME/ta-kvs.git
-    cd ta-kvs
+    git clone https://github.com/Suiturus/Thermal-Aware-KV-Cache-Dynamic-Scaler.git
+    cd Thermal-Aware-KV-Cache-Dynamic-Scaler
     python -m venv .venv
     .venv\Scripts\Activate.ps1
     pip install -r requirements.txt
