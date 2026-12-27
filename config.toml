@@ -1,0 +1,37 @@
+# All hyperparameters. Temperatures are proposed values: tune them on your laptop.
+
+[model]
+path = "models/Meta-Llama-3-8B-Instruct-Q4_K_M.gguf"
+server = "llama-server"          # full path if it is not on PATH
+perplexity = "llama-perplexity"  # full path if it is not on PATH
+gpu_layers = 99                  # 99 = put every layer on the GPU
+port = 8089
+seed = 42
+
+[controller]
+upper_c = 80.0      # at or above: go up one level (smaller cache)
+lower_c = 70.0      # below: go down one level (bigger cache)
+cooldown_s = 20.0   # minimum time between level changes
+chunk = 128         # tokens generated between two temperature checks
+keep_head = 64      # oldest tokens never evicted ("attention sinks")
+keep_fraction = 0.75  # after an eviction, fill only this much of the window
+unaware_context_steps = [4096, 8192, 12288]  # baseline: level 1, 2, 3 at these lengths
+
+[[levels]]   # 0: full
+type = "f16"
+ctx = 16384
+[[levels]]   # 1
+type = "q8_0"
+ctx = 16384
+[[levels]]   # 2
+type = "q4_0"
+ctx = 16384
+[[levels]]   # 3: 4-bit plus eviction
+type = "q4_0"
+ctx = 8192
+
+[benchmark]
+runs = 3             # repeats per policy
+cool_to_c = 55.0     # wait for the GPU to cool to this before each run
+preheat_to_c = 78.0  # thermal shock test
+sample_hz = 5.0
