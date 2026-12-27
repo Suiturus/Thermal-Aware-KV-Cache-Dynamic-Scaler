@@ -152,7 +152,7 @@ https://github.com/ggml-org/llama.cpp
 ## Citing this project
     @software{takvs2026,
       title  = {Thermal-Aware Dynamic KV-Cache Scaling for Energy-Efficient Local LLM Inference},
-      author = {Cao Minh and Sỹ Sơn and Tiến An and Việt A},
+      author = {Nguyễn Sỹ Sơn and Nguyễn Cao Hoàng Minh and Dương Tiến An and Nguyễn Việt A},
       year   = {2026},
-      url    = {https://github.com/USERNAME/ta-kvs}
+      url    = {https://github.com/Suiturus/Thermal-Aware-KV-Cache-Dynamic-Scaler}
     }
