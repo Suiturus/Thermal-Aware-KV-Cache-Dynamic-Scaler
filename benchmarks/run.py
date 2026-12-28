@@ -23,16 +23,22 @@ def _safe_temp(sensor):
         return None
 
 
-def cool_down(sensor, target):
+def cool_down(sensor, target, max_wait_s=180):
     if sensor.name == "fake":
         sensor.__init__()
         return
-    misses = 0
-    while True:
+    deadline = time.monotonic() + max_wait_s
+    misses, prev_t, same_count = 0, None, 0
+    while time.monotonic() < deadline:
         t = _safe_temp(sensor)
         if t is not None:
             misses = 0
             if t <= target:
+                return
+            same_count = same_count + 1 if t == prev_t else 1
+            prev_t = t
+            if same_count >= 6:
+                print(f"  sensor stuck at {t} C (GPU likely in D3cold), continuing")
                 return
             print(f"  cooling: {t} C, waiting for {target} C")
         else:
@@ -41,6 +47,7 @@ def cool_down(sensor, target):
                 print("  GPU asleep (D3cold), continuing")
                 return
         time.sleep(15)
+    print(f"  cool_down timed out after {max_wait_s}s, continuing")
 
 
 def preheat(server, cfg, sensor, story, limit_s=600):
