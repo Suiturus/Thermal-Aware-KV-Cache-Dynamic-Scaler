@@ -1,5 +1,6 @@
 """Starts llama.cpp's llama-server and talks to it over HTTP (localhost only)."""
 import json
+import os
 import subprocess
 import tempfile
 import time
@@ -11,7 +12,7 @@ class LlamaServer:
     def __init__(self, model):
         self.m = model
         self.url = f"http://127.0.0.1:{model['port']}"
-        self.proc, self.key, self.log = None, None, None
+        self.proc, self.key, self.log, self.log_path = None, None, None, None
 
     def ensure(self, level):
         """(Re)start the server if the cache settings differ. True if restarted."""
@@ -26,6 +27,7 @@ class LlamaServer:
                "-fa", "on", "-np", "1", "--cache-ram", "0", "--fit", "off",
                "--seed", str(m["seed"])]
         self.log = tempfile.NamedTemporaryFile("w+", suffix=".log", delete=False)
+        self.log_path = self.log.name
         self.proc = subprocess.Popen(cmd, stdout=self.log, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + 300
         while time.monotonic() < deadline:
@@ -38,10 +40,11 @@ class LlamaServer:
                     return True
             except (urllib.error.URLError, OSError):
                 time.sleep(0.2)
-        self.stop()
-        raise RuntimeError(f"llama-server did not start. Read the log: {self.log.name}")
+        log_path = self.log_path
+        self.stop(keep_log=True)
+        raise RuntimeError(f"llama-server did not start. Read the log: {log_path}")
 
-    def stop(self):
+    def stop(self, keep_log=False):
         if self.proc:
             self.proc.terminate()
             try:
@@ -50,6 +53,15 @@ class LlamaServer:
                 self.proc.kill()
                 self.proc.wait()
             self.proc = None
+        if self.log:
+            self.log.close()
+            self.log = None
+        if not keep_log and self.log_path:
+            try:
+                os.remove(self.log_path)
+            except OSError:
+                pass
+            self.log_path = None
 
     def _open(self, path, body):
         req = urllib.request.Request(self.url + path, json.dumps(body).encode(),

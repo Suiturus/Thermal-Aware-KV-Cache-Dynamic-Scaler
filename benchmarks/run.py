@@ -15,19 +15,41 @@ from takvs.server import LlamaServer
 TASK = "\n\nSummarize the text above, then continue it as a long story.\n"
 
 
+def _safe_temp(sensor):
+    try:
+        return sensor.read()["temp_c"]
+    except Exception as e:
+        print(f"  sensor read failed ({e}), retrying...")
+        return None
+
+
 def cool_down(sensor, target):
     if sensor.name == "fake":
         sensor.__init__()
         return
-    while sensor.read()["temp_c"] > target:
-        print(f"  cooling: {sensor.read()['temp_c']} C, waiting for {target} C")
+    misses = 0
+    while True:
+        t = _safe_temp(sensor)
+        if t is not None:
+            misses = 0
+            if t <= target:
+                return
+            print(f"  cooling: {t} C, waiting for {target} C")
+        else:
+            misses += 1
+            if misses >= 4:
+                print("  GPU asleep (D3cold), continuing")
+                return
         time.sleep(15)
 
 
 def preheat(server, cfg, sensor, story, limit_s=600):
     """Runs the full cache until the GPU is hot."""
     end = time.monotonic() + limit_s
-    while sensor.read()["temp_c"] < cfg["benchmark"]["preheat_to_c"]:
+    while True:
+        t = _safe_temp(sensor)
+        if t is not None and t >= cfg["benchmark"]["preheat_to_c"]:
+            return
         if time.monotonic() > end:
             raise SystemExit("Could not reach preheat_to_c. Lower it in config.toml.")
         generate(server, cfg, "full", story, 256, sensor)
@@ -83,7 +105,6 @@ def main():
                     save(folder, *generate(server, cfg, policy, story, a.tokens, sensor,
                                            policy=controller))
                 elif a.test == "hysteresis":
-                    # Note: the policy restarts at level 0 on every new request.
                     for cycle in range(a.cycles):
                         end, i = time.monotonic() + a.load_s, 0
                         while time.monotonic() < end:
@@ -108,6 +129,8 @@ def main():
                         save(folder / f"needle{place}", s, rows, answer)
     finally:
         server.stop()
+        if hasattr(sensor, "close"):
+            sensor.close()
     print("Results in", out)
 
 

@@ -9,20 +9,43 @@ class NvmlSensor:
     def __init__(self, index=0):
         import pynvml  # from the nvidia-ml-py package
         self.n = pynvml
+        self._lock = threading.Lock()
+        self._last = None
         pynvml.nvmlInit()
         self.h = pynvml.nvmlDeviceGetHandleByIndex(index)
 
     def read(self):
+        with self._lock:
+            return self._read_unlocked()
+
+    def _read_unlocked(self):
         n, h = self.n, self.h
-        reasons = n.nvmlDeviceGetCurrentClocksThrottleReasons(h)
-        thermal = (n.nvmlClocksThrottleReasonSwThermalSlowdown
-                   | n.nvmlClocksThrottleReasonHwThermalSlowdown)
-        return {
-            "temp_c": n.nvmlDeviceGetTemperature(h, n.NVML_TEMPERATURE_GPU),
-            "power_w": n.nvmlDeviceGetPowerUsage(h) / 1000.0,
-            "mem_clock_mhz": n.nvmlDeviceGetClockInfo(h, n.NVML_CLOCK_MEM),
-            "throttled": int(bool(reasons & thermal)),
+        temp_c = n.nvmlDeviceGetTemperature(h, n.NVML_TEMPERATURE_GPU)
+        try:
+            power_w = n.nvmlDeviceGetPowerUsage(h) / 1000.0
+        except n.NVMLError:
+            power_w = self._last["power_w"] if self._last else 0.0
+        try:
+            mem_clock = n.nvmlDeviceGetClockInfo(h, n.NVML_CLOCK_MEM)
+        except n.NVMLError:
+            mem_clock = self._last["mem_clock_mhz"] if self._last else 0
+        try:
+            reasons = n.nvmlDeviceGetCurrentClocksThrottleReasons(h)
+            thermal = (n.nvmlClocksThrottleReasonSwThermalSlowdown
+                       | n.nvmlClocksThrottleReasonHwThermalSlowdown)
+            throttled = int(bool(reasons & thermal))
+        except n.NVMLError:
+            throttled = 0
+        self._last = {
+            "temp_c": temp_c,
+            "power_w": power_w,
+            "mem_clock_mhz": mem_clock,
+            "throttled": throttled,
         }
+        return dict(self._last)
+
+    def close(self):
+        self.n.nvmlShutdown()
 
 
 class FakeSensor:
@@ -30,10 +53,10 @@ class FakeSensor:
     name = "fake"
 
     def __init__(self):
-        self.start = time.monotonic()
+        self.start = time.perf_counter()
 
     def read(self):
-        t = time.monotonic() - self.start
+        t = time.perf_counter() - self.start
         temp = min(60 + 10 * t, 85)
         return {"temp_c": temp, "power_w": 50.0, "mem_clock_mhz": 0,
                 "throttled": int(temp >= 85)}
@@ -47,12 +70,15 @@ class Sampler(threading.Thread):
         self._done = threading.Event()
 
     def sample(self):
-        self.rows.append({"t": time.monotonic(), "tokens": self.tokens,
+        self.rows.append({"t": time.perf_counter(), "tokens": self.tokens,
                           "level": self.level, **self.sensor.read()})
 
     def run(self):
         while not self._done.wait(self.period):
-            self.sample()
+            try:
+                self.sample()
+            except Exception as e:
+                print('skipped a reading:', e)
 
     def __enter__(self):
         self.sample()

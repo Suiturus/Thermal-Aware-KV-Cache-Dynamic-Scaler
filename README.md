@@ -13,15 +13,15 @@ the graphics card (GPU) temperature and shrinks the cache when it gets hot.
 | 2 | 4-bit | 16384 | |
 | 3 | 4-bit, old tokens removed | 8192 | hottest |
 
-At 80 °C or more it goes up one level. Below 70 °C it goes down one. In between it stays.
+At 68 °C or more it goes up one level. Below 65 °C it goes down one. In between it stays.
 It waits at least 20 s between changes.
 
-**Status:** prototype. No results have been measured on the target laptop yet.
+**Status:** prototype. Initial testing on the target laptop (RTX 3050 6GB).
 
 ## Replication
 
 ### Hardware used
-NVIDIA RTX 4060 Laptop (8 GB), Intel Core i7-13700H, 16 GB RAM, 512 GB SSD.
+NVIDIA GeForce RTX 3050 6GB Laptop GPU, Windows.
 
 ### 1. Install the tools
 - [Python](https://www.python.org/downloads/) 3.11 or newer
@@ -46,10 +46,10 @@ On Linux, activate with `source .venv/bin/activate`. If Windows blocks the activ
 `Set-ExecutionPolicy -Scope Process RemoteSigned` first.
 
 ### 3. Model and dataset
-Model: [Meta-Llama-3-8B-Instruct, Q4_K_M](https://huggingface.co/bartowski/Meta-Llama-3-8B-Instruct-GGUF)
-(4.92 GB, Llama 3 license).
+Model: [Llama-3.2-3B-Instruct, Q4_K_M](https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF)
+(2.02 GB, Llama 3.2 license).
 
-    hf download bartowski/Meta-Llama-3-8B-Instruct-GGUF Meta-Llama-3-8B-Instruct-Q4_K_M.gguf --local-dir models
+    hf download bartowski/Llama-3.2-3B-Instruct-GGUF Llama-3.2-3B-Instruct-Q4_K_M.gguf --local-dir models
 
 Dataset: [WikiText-2 raw, test split](https://huggingface.co/datasets/Salesforce/wikitext).
 
@@ -62,7 +62,7 @@ All are in [`config.toml`](config.toml).
 
 | Setting | Value |
 |---|---|
-| Upper / lower temperature | 80 °C / 70 °C |
+| Upper / lower temperature | 68 °C / 65 °C |
 | Cooldown between level changes | 20 s |
 | Tokens between temperature checks | 128 |
 | Oldest tokens always kept | 64 |
@@ -72,7 +72,7 @@ All are in [`config.toml`](config.toml).
 | Seed | 42 |
 | GPU layers | 99 (all) |
 | Sensor readings per second | 5 |
-| Repeats / cool-down / preheat | 3 / 55 °C / 78 °C |
+| Repeats / cool-down / preheat | 3 / 55 °C / 67 °C |
 
 ### 5. Run
 Plug in the charger, close other programs, and keep the same power mode for every run.

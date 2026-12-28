@@ -17,7 +17,7 @@ def generate(server, cfg, policy_name, prompt, n_tokens, sensor,
     c, levels = cfg["controller"], cfg["levels"]
     # Pass `policy` to keep the controller's level across several requests.
     policy = policy or make_policy(policy_name, c)
-    server.ensure(levels[0])
+    server.ensure(levels[getattr(policy, "level", 0)])
     if chat:
         prompt = server.post("/apply-template",
                              {"messages": [{"role": "user", "content": prompt}]})["prompt"]
@@ -27,17 +27,20 @@ def generate(server, cfg, policy_name, prompt, n_tokens, sensor,
     text, times, count, used = [], [], 0, set()
 
     with Sampler(sensor, cfg["benchmark"]["sample_hz"]) as sampler:
-        start = time.monotonic()
+        start = time.perf_counter()
         while count < n_tokens:
             chunk = min(c["chunk"], n_tokens - count)
-            temp = sampler.sensor.read()["temp_c"]
-            level = policy.decide(time.monotonic(), temp,
+            try:
+                temp = sampler.sensor.read()["temp_c"]
+            except Exception:
+                temp = sampler.rows[-1]["temp_c"] if sampler.rows else 0.0
+            level = policy.decide(time.perf_counter(), temp,
                                   prompt_len + count)  # length before eviction
-            t0 = time.monotonic()
+            t0 = time.perf_counter()
             restarted = server.ensure(levels[level])
             if restarted:
                 switches.append({"at_token": count, "level": level,
-                                 "seconds": time.monotonic() - t0})
+                                 "seconds": time.perf_counter() - t0})
             sampler.level = level
             used.add(level)
             before = len(context)
@@ -54,7 +57,7 @@ def generate(server, cfg, policy_name, prompt, n_tokens, sensor,
                 text.append(ev.get("content", ""))
                 ids = ev.get("tokens") or []
                 if ids:
-                    times.extend([time.monotonic()] * len(ids))
+                    times.extend([time.perf_counter()] * len(ids))
                     new.extend(ids)
                     sampler.tokens += len(ids)
                 if ev.get("stop"):
@@ -69,6 +72,8 @@ def generate(server, cfg, policy_name, prompt, n_tokens, sensor,
     hot = next((r["t"] - start for r in rows if r["throttled"]), None)
     joules = energy_joules(rows)
     duration = times[-1] - start if times else 0
+    elapsed = rows[-1]["t"] - rows[0]["t"] if len(rows) >= 2 else 0
+    avg_power = joules / elapsed if elapsed > 0 else (rows[0]["power_w"] if rows else None)
     summary = {
         "policy": policy_name, "sensor": sensor.name,
         "prompt_tokens": prompt_len, "generated_tokens": count,
@@ -77,8 +82,8 @@ def generate(server, cfg, policy_name, prompt, n_tokens, sensor,
         "tokens_per_s": count / duration if duration else None,
         "itl_p95_ms": percentile(gaps, 95), "itl_p99_ms": percentile(gaps, 99),
         "energy_j": joules, "j_per_token": joules / count if count else None,
-        "avg_power_w": joules / (rows[-1]["t"] - rows[0]["t"]),
-        "peak_temp_c": max(r["temp_c"] for r in rows),
+        "avg_power_w": avg_power,
+        "peak_temp_c": max((r["temp_c"] for r in rows), default=None),
         "time_to_throttle_s": hot, "switches": switches,
     }
     for r in rows:

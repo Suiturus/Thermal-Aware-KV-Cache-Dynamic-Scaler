@@ -27,10 +27,11 @@ def save(folder, summary, rows, text):
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     (folder / "output.txt").write_text(text, encoding="utf-8")
-    with open(folder / "timeline.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=rows[0].keys())
-        w.writeheader()
-        w.writerows(rows)
+    if rows:
+        with open(folder / "timeline.csv", "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=rows[0].keys())
+            w.writeheader()
+            w.writerows(rows)
 
 
 def common_args(p):
@@ -46,12 +47,15 @@ def main():
     p.add_argument("--tokens", type=int, default=512)
     a = p.parse_args()
     cfg = load_config(a.config)
+    sensor = make_sensor(a.sensor)
     server = LlamaServer(cfg["model"])
     try:
         summary, rows, text = generate(server, cfg, a.policy, a.prompt, a.tokens,
-                                       make_sensor(a.sensor), chat=True, ignore_eos=False)
+                                       sensor, chat=True, ignore_eos=False)
     finally:
         server.stop()
+        if hasattr(sensor, "close"):
+            sensor.close()
     folder = f"results/cli-{time.strftime('%Y%m%d-%H%M%S')}"
     save(folder, summary, rows, text)
     print(text)
