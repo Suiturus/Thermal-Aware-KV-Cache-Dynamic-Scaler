@@ -16,7 +16,7 @@ the graphics card (GPU) temperature and shrinks the cache when it gets hot.
 At 68 °C or more it goes up one level. Below 65 °C it goes down one. In between it stays.
 It waits at least 20 s between changes.
 
-**Status:** prototype. Initial benchmarks measured on the target laptop (RTX 3050 6GB).
+**Status:** benchmarked on RTX 3050 6GB Laptop GPU (all 4 suites + perplexity complete; see [Results](#results-rtx-3050-6gb-laptop-llama-32-3b-instruct-q4_k_m)).
 
 ## Replication
 
