@@ -16,7 +16,7 @@ the graphics card (GPU) temperature and shrinks the cache when it gets hot.
 At 68 °C or more it goes up one level. Below 65 °C it goes down one. In between it stays.
 It waits at least 20 s between changes.
 
-**Status:** prototype. Initial testing on the target laptop (RTX 3050 6GB).
+**Status:** prototype. Initial benchmarks measured on the target laptop (RTX 3050 6GB).
 
 ## Replication
 
@@ -104,6 +104,29 @@ Average them with:
 | `unaware` | Level depends only on text length |
 | `takvs` | Level depends on GPU temperature |
 
+## Results (RTX 3050 6GB Laptop, Llama-3.2-3B-Instruct Q4_K_M)
+
+Averaged across 3 runs per policy (`68 °C / 65 °C` thresholds):
+
+| Benchmark | Policy | Energy (`J/tok`) | Avg Power (`W`) | Peak Temp (`°C`) | Speed (`tok/s`) | p95 ITL (`ms`) | Recall |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `sustained` | `full` | 1.481 | 74.34 | 71.0 | 50.19 | 22.19 | — |
+| `sustained` | `static` | **1.433** | 74.35 | 71.3 | **51.88** | 21.17 | — |
+| `sustained` | `unaware` | 1.496 | 70.61 | 71.3 | 47.20 | 21.16 | — |
+| `sustained` | `takvs` | 1.519 | **69.25** | 71.0 | 45.58 | **19.97** | — |
+| `shock` | `full` | 1.484 | 74.37 | 73.3 | 50.13 | 22.68 | — |
+| `shock` | `static` | **1.432** | 74.31 | 73.0 | **51.90** | 21.21 | — |
+| `shock` | `unaware` | 1.498 | 70.40 | 73.0 | 47.00 | 21.14 | — |
+| `shock` | `takvs` | 1.488 | **69.39** | 73.3 | 46.64 | **19.81** | — |
+| `hysteresis` | `full` | 1.481 | 74.63 | 70.7 | 50.43 | 22.26 | — |
+| `hysteresis` | `static` | **1.431** | 75.06 | 70.7 | **52.51** | 21.02 | — |
+| `hysteresis` | `unaware` | 1.489 | **72.05** | 70.8 | 48.38 | 21.04 | — |
+| `hysteresis` | `takvs` | 1.481 | 72.19 | 71.6 | 48.91 | **19.58** | — |
+| `retention` | `full` / `static` / `takvs` | — | — | — | — | — | **0.889** |
+| `retention` | `unaware` | — | — | — | — | — | 0.778 |
+
+Perplexity (WikiText-2 test, `ctx = 4096`, lower is better): `f16` = **8.5390**, `q8_0` = **8.5386**, `q4_0` = **8.6598**.
+
 ## Limitations (read before reporting results)
 - **Changing level restarts the model server.** llama.cpp fixes the cache type at start-up.
   The text is then processed again, which costs time and energy. Both are included in the results.
@@ -123,7 +146,7 @@ Average them with:
   [EnerInfer](https://arxiv.org/abs/2606.23001), [Attention Sinks](https://arxiv.org/abs/2309.17453),
   [Llama 3](https://arxiv.org/abs/2407.21783), [WikiText](https://arxiv.org/abs/1609.07843)
 - Data and model: [WikiText](https://huggingface.co/datasets/Salesforce/wikitext),
-  [GGUF model](https://huggingface.co/bartowski/Meta-Llama-3-8B-Instruct-GGUF)
+  [GGUF model](https://huggingface.co/bartowski/Llama-3.2-3B-Instruct-GGUF)
 - Software: [llama.cpp](https://github.com/ggml-org/llama.cpp),
   [NVML](https://developer.nvidia.com/management-library-nvml)
 

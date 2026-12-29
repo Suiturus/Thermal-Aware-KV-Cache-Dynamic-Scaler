@@ -45,7 +45,10 @@ class NvmlSensor:
         return dict(self._last)
 
     def close(self):
-        self.n.nvmlShutdown()
+        try:
+            self.n.nvmlShutdown()
+        except self.n.NVMLError:
+            pass
 
 
 class FakeSensor:
